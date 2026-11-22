@@ -16,3 +16,11 @@ class AmbiguousPlayerError(Exception):
 
 class InvalidRequestError(Exception):
     """The request is valid but cannot be answered, e.g. an unknown role or too few minutes (HTTP 422)."""
+
+
+class LLMUnavailableError(Exception):
+    """Ollama cannot be reached or the model is not installed (HTTP 503)."""
+
+
+class LLMInvalidOutputError(Exception):
+    """The LLM answered with something that is not a valid query, nothing was executed (HTTP 502)."""

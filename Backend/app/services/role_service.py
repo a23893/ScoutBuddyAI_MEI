@@ -20,7 +20,7 @@ class RoleService:
                 message=f"Roles need at least {model.min_minutes} minutes, the player has {player.minutes}.")
 
         position = player.position_primary.value
-        scores = model.score_roles(position, self._percentiles(player_squad_id, position))
+        scores = model.score_roles(position, self.get_percentiles(player_squad_id, position))
         roles = [RoleScore(role=role, score=round(score, 1))
                  for role, score in sorted(scores.items(), key=lambda item: item[1], reverse=True)]
         secondary = [r for r in roles[1:] if r.score >= settings.role_secondary_min_score]
@@ -45,7 +45,7 @@ class RoleService:
             role = dominant.role
         role = self._match_role(role, position)
 
-        percentiles = self._percentiles(player_squad_id, position)
+        percentiles = self.get_percentiles(player_squad_id, position)
         reference_score = model.score_roles(position, percentiles)[role]
         neighbors = model.find_similar(position, role, percentiles, reference.player_id, limit,
                                        settings.role_similarity_min_score)
@@ -62,15 +62,21 @@ class RoleService:
                                      limit: int) -> SimilarByRoleResponse:
         return self.find_similar_players(self.player_service.resolve_player_id(name), squad_id, role, limit)
 
+    def top_players_for_role(self, role: str, position: str | None, pool: int) -> list[tuple[str, float]]:
+        """Best players of a role as (player_squad_id, score). Without a position, every position with the role."""
+        positions = [position] if position else list(ROLE_DEFINITIONS)
+        return self._trained_model().top_players(role, positions, pool)
+
     def _trained_model(self) -> PlayerRoleModel:
         if self.model is None:
             raise ModelNotTrainedError("The player role model is not trained. Run: python -m app.ml.train_models")
         return self.model
 
-    def _percentiles(self, player_squad_id: str, position: str) -> dict[str, float]:
-        statistics = self.model.statistics_for(position)
-        values = self.player_service.get_statistic_values(player_squad_id, statistics)
-        return self.model.player_percentiles(position, values)
+    def get_percentiles(self, player_squad_id: str, position: str) -> dict[str, float]:
+        """Percentile (0 to 100) of the player in every statistic used by the roles of the position."""
+        model = self._trained_model()
+        values = self.player_service.get_statistic_values(player_squad_id, model.statistics_for(position))
+        return model.player_percentiles(position, values)
 
     @staticmethod
     def _match_role(role: str, position: str) -> str:

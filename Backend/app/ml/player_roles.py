@@ -91,6 +91,20 @@ class PlayerRoleModel:
         return [(str(reference.player_squad_ids[i]), float(distances[i]), float(scores[i]))
                 for i in order if allowed[i]]
 
+    def top_players(self, role: str, positions: list[str], limit: int) -> list[tuple[str, float]]:
+        """Return (player_squad_id, role_score) of the players with the best score in a role, best first."""
+        found = []
+        for position in positions:
+            weights = ROLE_DEFINITIONS[position].get(role)
+            if weights is None:
+                continue
+            reference = self.references[position]
+            columns = [reference.statistics.index(name) for name in weights]
+            scores = reference.percentiles[:, columns] @ np.array(list(weights.values()))
+            found += zip(reference.player_squad_ids, scores)
+        found.sort(key=lambda item: item[1], reverse=True)
+        return [(str(player_squad_id), float(score)) for player_squad_id, score in found[:limit]]
+
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(self, path)

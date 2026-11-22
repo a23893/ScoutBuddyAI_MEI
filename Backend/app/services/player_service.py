@@ -8,6 +8,7 @@ from app.models.player_model import Player
 from app.models.player_squad_model import PlayerSquad
 from app.models.player_stats_model import get_player_stats_table
 from app.models.squad_model import Squad
+from app.schemas.ai_query_schema import StatCondition
 from app.schemas.player_schema import (
     PlayerDetail, PlayerEntry, PlayerListResponse, PlayerSquadInfo, PlayerStatistics, Position,
 )
@@ -20,7 +21,10 @@ class PlayerService:
     def list_players(self, page: int, page_size: int, search: str | None = None,
                      position: Position | None = None, competition: str | None = None,
                      squad: str | None = None, nation: str | None = None, min_age: int | None = None,
-                     max_age: int | None = None, min_minutes: int | None = None) -> PlayerListResponse:
+                     max_age: int | None = None, min_minutes: int | None = None,
+                     sort_by_minutes: bool = False, statistics: list[StatCondition] | None = None,
+                     sort_by: str | None = None) -> PlayerListResponse:
+        """List players. Statistic conditions and sort_by use columns of the player_stats table."""
         conditions = []
         if search:
             conditions.append(Player.player_name_search.contains(search_key(search), autoescape=True))
@@ -39,10 +43,17 @@ class PlayerService:
         if min_minutes is not None:
             conditions.append(PlayerSquad.minutes >= min_minutes)
 
+        conditions += self._statistic_conditions(statistics or [])
+
         total = self.db.scalar(self._joined(func.count()).where(*conditions))
+        if sort_by:
+            order = (get_player_stats_table().c[sort_by].desc(), Player.player_name)
+        elif sort_by_minutes:
+            order = (PlayerSquad.minutes.desc(), Player.player_name)
+        else:
+            order = (Player.player_name, PlayerSquad.minutes.desc())
         query = (self._joined(PlayerSquad, Player, Squad, Competition).where(*conditions)
-                 .order_by(Player.player_name, PlayerSquad.minutes.desc())
-                 .limit(page_size).offset((page - 1) * page_size))
+                 .order_by(*order).limit(page_size).offset((page - 1) * page_size))
         items = [self._to_entry(*row) for row in self.db.execute(query).all()]
         return PlayerListResponse(total=total, page=page, page_size=page_size, items=items)
 
@@ -65,6 +76,23 @@ class PlayerService:
         ]
         return PlayerDetail(player_id=player.player_id, player_name=player.player_name,
                             nation_code=player.nation_code, birth_year=player.birth_year, squads=squads)
+
+    def get_statistic_names(self) -> list[str]:
+        return [column.name for column in get_player_stats_table().c if column.name != "player_squad_id"]
+
+    def find_entries_with_statistics(self, statistics: list[StatCondition]) -> set[tuple[str, str]]:
+        """(player_id, squad_id) of every player entry that fulfils all the statistic conditions."""
+        query = self._joined(Player.player_id, Squad.squad_id).where(*self._statistic_conditions(statistics))
+        return {(player_id, squad_id) for player_id, squad_id in self.db.execute(query)}
+
+    def get_competition_names(self) -> list[str]:
+        return list(self.db.scalars(select(Competition.competition_name).order_by(Competition.competition_name)))
+
+    def get_squad_names(self) -> list[str]:
+        return list(self.db.scalars(select(Squad.squad_name).order_by(Squad.squad_name)))
+
+    def get_nation_codes(self) -> set[str]:
+        return set(self.db.scalars(select(Player.nation_code).distinct()))
 
     def resolve_player_id(self, name: str) -> str:
         """Find the player_id from a name. An exact name wins over a partial match."""
@@ -125,8 +153,16 @@ class PlayerService:
         return {name: float(value) for name, value in row._mapping.items()}
 
     @staticmethod
+    def _statistic_conditions(statistics: list[StatCondition]) -> list:
+        table = get_player_stats_table()
+        return [table.c[c.statistic] >= c.value if c.operator == ">=" else table.c[c.statistic] <= c.value
+                for c in statistics]
+
+    @staticmethod
     def _joined(*columns) -> Select:
+        stats = get_player_stats_table()
         return (select(*columns).select_from(PlayerSquad)
+                .join(stats, stats.c.player_squad_id == PlayerSquad.player_squad_id)
                 .join(Player, Player.player_id == PlayerSquad.player_id)
                 .join(Squad, Squad.squad_id == PlayerSquad.squad_id)
                 .join(Competition, Competition.competition_id == Squad.competition_id))

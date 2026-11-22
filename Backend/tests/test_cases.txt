@@ -1,0 +1,39 @@
+# FILTER (1-5)
+1. Spanish midfielders under 21 in La Liga
+2. Strikers with at least 15 goals
+3. Defenders over 30 who play for Juventus
+4. Best dribblers in the Bundesliga
+5. German goalkeepers with more than 2000 minutes played
+
+# STATISTICAL_SIMILARITY (6-10)
+6. Players similar to Declan Rice
+7. Who plays like Kevin De Bruyne?
+8. Find me 5 players with statistics similar to Virgil van Dijk
+9. I want players with a similar statistical profile to Erling Haaland
+10. Show me alternatives to Marcelo Brozovic
+
+# ROLE_SIMILARITY (11-15)
+11. Who has the same role as Joshua Kimmich?
+12. Players with the same playing style as Trent Alexander-Arnold
+13. Find players who play the same role as Toni Kroos
+14. Goalkeepers with the same role as Manuel Neuer
+15. Which players fill a similar role to Karim Benzema?
+
+# HYBRID_SEARCH (16-20)
+16. Players like Pedri but under 21 in the Premier League
+17. Find 5 midfielders similar to Frenkie de Jong who play in Serie A
+18. Players similar to Kylian Mbappe aged under 25 in La Liga
+19. Same role as Kimmich but playing in the Premier League
+20. Players similar to Alphonso Davies with more than 1500 minutes in Ligue 1
+
+# FREE (21-30)
+21. I want a young midfielder with a playmaker profile
+22. Young center-backs who are very good in the air
+23. Creative winger under 24 who dribbles a lot
+24. Experienced defensive midfielders aged 28 or older who win a lot of tackles
+25. A goalkeeper who is comfortable with the ball at his feet
+26. Strikers who press a lot in Ligue 1
+27. Portuguese players under 23 with more than 1000 minutes
+28. Attacking full-backs in the Premier League who deliver lots of crosses
+29. Box-to-box midfielders in La Liga with at least 5 assists
+30. Target man strikers with more than 0.4 goals per 90
