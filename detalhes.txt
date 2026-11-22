@@ -1,0 +1,6 @@
+Sobre roles:
+
+Muitas roles secundárias nos médios. Com o limite de 60, o De Bruyne fica com 5 roles secundárias. Se quiser menos, suba role_secondary_min_score em app/core/config.py (por exemplo para 75).
+A compatibilidade usa só a posição primária. Um MFFW conta como médio, e a posição secundária é ignorada.
+Role pedida a um jogador com poucos minutos. Se indicar a role, devolve o resultado na mesma, só sem role dominante automática. O Llabrés como Dribbler dá Thuram, Bukari e Kallon. Sem indicar a role, responde 422 a pedir que escolha uma.
+Role de outra posição. Pedir "Destroyer" a um avançado responde 422 com as roles disponíveis para essa posição.
