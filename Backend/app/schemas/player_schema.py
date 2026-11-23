@@ -26,11 +26,17 @@ class PlayerEntry(BaseModel):
     minutes: int
 
 
+class PlayerListItem(PlayerEntry):
+    """A player of the list, with the statistics that were asked for (empty if none)."""
+
+    statistics: dict[str, float] = Field(default_factory=dict)
+
+
 class PlayerListResponse(BaseModel):
     total: int
     page: int
     page_size: int
-    items: list[PlayerEntry]
+    items: list[PlayerListItem]
 
 
 class PlayerSquadInfo(BaseModel):

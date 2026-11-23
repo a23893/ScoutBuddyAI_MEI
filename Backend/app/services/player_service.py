@@ -1,7 +1,8 @@
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, case, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import AmbiguousPlayerError, NotFoundError
+from app.core.config import settings
+from app.core.errors import AmbiguousPlayerError, InvalidRequestError, NotFoundError
 from app.core.text import search_key
 from app.models.competition_model import Competition
 from app.models.player_model import Player
@@ -10,8 +11,9 @@ from app.models.player_stats_model import get_player_stats_table
 from app.models.squad_model import Squad
 from app.schemas.ai_query_schema import StatCondition
 from app.schemas.player_schema import (
-    PlayerDetail, PlayerEntry, PlayerListResponse, PlayerSquadInfo, PlayerStatistics, Position,
+    PlayerDetail, PlayerEntry, PlayerListItem, PlayerListResponse, PlayerSquadInfo, PlayerStatistics, Position,
 )
+from app.schemas.percentile_schema import PlayerPercentilesResponse, StatisticPercentile
 
 
 class PlayerService:
@@ -23,13 +25,18 @@ class PlayerService:
                      squad: str | None = None, nation: str | None = None, min_age: int | None = None,
                      max_age: int | None = None, min_minutes: int | None = None,
                      sort_by_minutes: bool = False, statistics: list[StatCondition] | None = None,
-                     sort_by: str | None = None) -> PlayerListResponse:
-        """List players. Statistic conditions and sort_by use columns of the player_stats table."""
+                     sort_by: str | None = None, descending: bool = True,
+                     include_statistics: list[str] | None = None) -> PlayerListResponse:
+        """List players.
+
+        sort_by is a column of the list (see SORTABLE_COLUMNS) or of the player_stats table, highest first unless
+        descending is False. include_statistics adds those player_stats columns to every item.
+        """
         conditions = []
         if search:
             conditions.append(Player.player_name_search.contains(search_key(search), autoescape=True))
-        if position:
-            conditions.append(PlayerSquad.pos_primary == position.value)
+        if position:  # the position can be the first or the second one (MFFW is a midfielder and a forward)
+            conditions.append(or_(PlayerSquad.pos_primary == position.value, PlayerSquad.pos_secondary == position.value))
         if competition:
             conditions.append(Competition.competition_name == competition)
         if squad:
@@ -47,14 +54,20 @@ class PlayerService:
 
         total = self.db.scalar(self._joined(func.count()).where(*conditions))
         if sort_by:
-            order = (get_player_stats_table().c[sort_by].desc(), Player.player_name)
+            column = self._sortable_column(sort_by)
+            order = (column.desc() if descending else column.asc(), Player.player_name, PlayerSquad.minutes.desc())
         elif sort_by_minutes:
             order = (PlayerSquad.minutes.desc(), Player.player_name)
         else:
             order = (Player.player_name, PlayerSquad.minutes.desc())
-        query = (self._joined(PlayerSquad, Player, Squad, Competition).where(*conditions)
+        extra = [self._statistic_column(name) for name in include_statistics or []]
+        query = (self._joined(PlayerSquad, Player, Squad, Competition, *extra).where(*conditions)
                  .order_by(*order).limit(page_size).offset((page - 1) * page_size))
-        items = [self._to_entry(*row) for row in self.db.execute(query).all()]
+        items = []
+        for row in self.db.execute(query).all():
+            entry = self._to_entry(*row[:4])
+            values = {column.name: float(value) for column, value in zip(extra, row[4:])}
+            items.append(PlayerListItem(**entry.model_dump(), statistics=values))
         return PlayerListResponse(total=total, page=page, page_size=page_size, items=items)
 
     def get_player(self, player_id: str) -> PlayerDetail:
@@ -140,6 +153,45 @@ class PlayerService:
             statistics=self.get_statistic_values(player_squad_id),
         )
 
+    def get_percentiles(self, player_id: str, squad_id: str | None, statistics: list[str],
+                        position: Position | None = None) -> PlayerPercentilesResponse:
+        """Percentile of the player in each statistic, among players of a position with enough minutes.
+
+        The position is the primary position of the player unless another one is given (for example the
+        secondary position, to see the player compared with players of that position).
+        """
+        table = get_player_stats_table()
+        unknown = [name for name in statistics if name == "player_squad_id" or name not in table.c]
+        if unknown:
+            raise InvalidRequestError(f"Unknown statistics: {', '.join(unknown)}")
+
+        player_squad_id, player = self.get_entry(player_id, squad_id)
+        position = position.value if position else player.position_primary.value
+        group = (PlayerSquad.pos_primary == position, PlayerSquad.minutes >= settings.min_training_minutes)
+
+        percentiles = {}
+        for name in statistics:
+            column = table.c[name]
+            value = self.db.scalar(select(column).where(table.c.player_squad_id == player_squad_id))
+            count, below, equal = self.db.execute(
+                select(func.count(), func.sum(case((column < value, 1), else_=0)),
+                       func.sum(case((column == value, 1), else_=0)))
+                .select_from(PlayerSquad).join(table, table.c.player_squad_id == PlayerSquad.player_squad_id)
+                .where(*group)).one()
+            # Players with the same value share the middle rank, like in the role model.
+            percentile = (below + equal / 2) / count * 100 if count else 0.0
+            percentiles[name] = StatisticPercentile(value=float(value), percentile=round(float(percentile), 1))
+
+        reference_size = self.db.scalar(
+            select(func.count()).select_from(PlayerSquad).where(*group))
+        return PlayerPercentilesResponse(
+            player=player, reference_size=reference_size, percentiles=percentiles,
+            reference_group=f"{position} players with at least {settings.min_training_minutes} minutes")
+
+    def get_percentiles_by_name(self, name: str, squad_id: str | None, statistics: list[str],
+                                position: Position | None = None) -> PlayerPercentilesResponse:
+        return self.get_percentiles(self.resolve_player_id(name), squad_id, statistics, position)
+
     def get_statistic_values(self, player_squad_id: str, columns: list[str] | None = None) -> dict[str, float]:
         """Statistics of one player_squad_id: all metric columns, or only the given ones."""
         table = get_player_stats_table()
@@ -151,6 +203,25 @@ class PlayerService:
         if row is None:
             raise NotFoundError(f"No statistics found for {player_squad_id}")
         return {name: float(value) for name, value in row._mapping.items()}
+
+    @staticmethod
+    def _statistic_column(name: str):
+        """A column of the player_stats table, by name. Unknown names are refused."""
+        table = get_player_stats_table()
+        if name == "player_squad_id" or name not in table.c:
+            raise InvalidRequestError(f"Unknown statistic: {name}")
+        return table.c[name]
+
+    def _sortable_column(self, name: str):
+        """Column to sort the list by: one of the columns of the list, or any statistic."""
+        sortable = {
+            "player_name": Player.player_name, "squad_name": Squad.squad_name,
+            "competition_name": Competition.competition_name, "nation_code": Player.nation_code,
+            "pos_primary": PlayerSquad.pos_primary, "pos_secondary": PlayerSquad.pos_secondary,
+            "age": PlayerSquad.age, "minutes": PlayerSquad.minutes,
+            "matches_played": PlayerSquad.matches_played, "starts": PlayerSquad.starts,
+        }
+        return sortable[name] if name in sortable else self._statistic_column(name)
 
     @staticmethod
     def _statistic_conditions(statistics: list[StatCondition]) -> list:

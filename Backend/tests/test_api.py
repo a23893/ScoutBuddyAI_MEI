@@ -121,3 +121,58 @@ def test_similar_players_by_role(client):
 def test_invalid_role_for_the_position_returns_422(client):
     response = client.get("/api/players/by-name/lewandowski/similar/roles", params={"role": "Destroyer"})
     assert response.status_code == 422
+
+
+def test_percentiles(client):
+    response = client.get("/api/players/by-name/lewandowski/percentiles",
+                          params={"statistics": ["goals_per90", "tkl_won_per90"]})
+    body = response.json()
+    assert response.status_code == 200 and body["player"]["position_primary"] == "FW"
+    assert body["percentiles"]["goals_per90"]["percentile"] > 95
+    assert body["percentiles"]["goals_per90"]["value"] == 1.07
+    assert all(0 <= p["percentile"] <= 100 for p in body["percentiles"].values())
+
+
+def test_percentiles_of_unknown_statistic_returns_422(client):
+    response = client.get("/api/players/by-name/lewandowski/percentiles", params={"statistics": ["magic"]})
+    assert response.status_code == 422
+
+
+def test_percentiles_can_use_another_position(client):
+    """Lewandowski is a forward: as a midfielder his goals are far above the other midfielders."""
+    params = {"statistics": ["goals_per90"]}
+    as_forward = client.get("/api/players/by-name/lewandowski/percentiles", params=params).json()
+    as_midfielder = client.get("/api/players/by-name/lewandowski/percentiles", params={**params, "position": "MF"}).json()
+    assert as_midfielder["reference_group"].startswith("MF")
+    assert as_midfielder["percentiles"]["goals_per90"]["percentile"] > as_forward["percentiles"]["goals_per90"]["percentile"] - 5
+    assert client.get("/api/players/by-name/lewandowski/percentiles",
+                      params={**params, "position": "XX"}).status_code == 422
+
+
+def test_list_can_be_sorted_in_both_directions(client):
+    ascending = client.get("/api/players", params={"sort_by": "age", "sort_dir": "asc", "page_size": 5}).json()["items"]
+    descending = client.get("/api/players", params={"sort_by": "age", "sort_dir": "desc", "page_size": 5}).json()["items"]
+    assert [p["age"] for p in ascending] == sorted(p["age"] for p in ascending)
+    assert [p["age"] for p in descending] == sorted((p["age"] for p in descending), reverse=True)
+    assert ascending[0]["age"] < descending[0]["age"]
+
+
+def test_list_can_include_statistics_and_sort_by_them(client):
+    body = client.get("/api/players", params={"sort_by": "goals", "sort_dir": "desc", "page_size": 3,
+                                              "statistics": ["goals", "assists"]}).json()
+    goals = [p["statistics"]["goals"] for p in body["items"]]
+    assert goals == sorted(goals, reverse=True) and goals[0] >= 20
+    assert set(body["items"][0]["statistics"]) == {"goals", "assists"}
+    assert client.get("/api/players").json()["items"][0]["statistics"] == {}
+
+
+def test_list_refuses_unknown_sort_column_and_statistic(client):
+    assert client.get("/api/players", params={"sort_by": "magic"}).status_code == 422
+    assert client.get("/api/players", params={"statistics": ["magic"]}).status_code == 422
+
+
+def test_position_filter_includes_the_second_position(client):
+    forwards = client.get("/api/players", params={"position": "FW", "page_size": 100, "min_minutes": 2000}).json()
+    second_position = [p for p in forwards["items"] if p["position_primary"] != "FW"]
+    assert second_position and all(p["position"].endswith("FW") for p in second_position)
+    assert any(p["position_primary"] == "FW" for p in forwards["items"])

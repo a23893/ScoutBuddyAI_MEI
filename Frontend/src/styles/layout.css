@@ -1,0 +1,52 @@
+/* header, sidebar and main area */
+.app { min-height: 100vh; display: flex; flex-direction: column; }
+
+.header {
+  position: sticky; top: 0; z-index: 20; height: var(--header-height);
+  display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.header-left, .header-right { display: flex; align-items: center; gap: 12px; }
+.brand { font-size: 20px; font-weight: 700; color: var(--primary); }
+
+.app-body { display: flex; flex: 1; min-height: 0; }
+
+.sidebar {
+  width: var(--sidebar-width); flex-shrink: 0; padding: 12px 8px;
+  background: var(--surface); border-right: 1px solid var(--border);
+  position: sticky; top: var(--header-height); height: calc(100vh - var(--header-height)); align-self: flex-start;
+  transition: width 0.15s ease;
+}
+.sidebar.collapsed { width: var(--sidebar-width-collapsed); }
+.sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+.sidebar-link {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px;
+  color: var(--text); white-space: nowrap; overflow: hidden;
+}
+.sidebar-link:hover { background: var(--surface-alt); text-decoration: none; }
+.sidebar-link.active { background: var(--primary); color: var(--primary-contrast); font-weight: 600; }
+.sidebar-link svg { flex-shrink: 0; }
+.sidebar.collapsed .sidebar-link { justify-content: center; padding: 10px 0; }
+.sidebar.collapsed .sidebar-label { display: none; }
+
+.main { flex: 1; min-width: 0; padding: 24px; }
+.page { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.page-title { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; padding-left: 14px; border-left: 5px solid var(--primary); line-height: 1.15; }
+
+.sidebar-backdrop { display: none; }
+
+/* Small screens: the menu is a drawer on top of the page, opened with the menu button. */
+@media (max-width: 760px) {
+  .sidebar {
+    position: fixed; left: 0; top: var(--header-height); height: calc(100vh - var(--header-height));
+    width: var(--sidebar-width); z-index: 30; box-shadow: var(--shadow);
+  }
+  .sidebar.collapsed { width: var(--sidebar-width); transform: translateX(-100%); box-shadow: none; }
+  .sidebar-backdrop { display: block; position: fixed; inset: var(--header-height) 0 0 0; background: rgba(0, 0, 0, 0.4); z-index: 25; }
+  .main { padding: 14px; }
+  .page-title { font-size: 24px; }
+  .brand { font-size: 17px; }
+  .header { padding: 0 10px; }
+  .header-right .lucide-languages { display: none; }
+}
