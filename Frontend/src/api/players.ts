@@ -1,5 +1,5 @@
 import type {
-  LlmModel, PlayerDetail, PlayerListResponse, PlayerPercentiles, PlayerRoles, PlayerStatistics, PlayerSummary,
+  LlmModel, PlayerComparison, PlayerDetail, PlayerListResponse, PlayerPercentiles, PlayerRoles, PlayerStatistics, PlayerSummary,
   Position, SimilarByRoleResponse, SimilarPlayersResponse,
 } from '../types/api'
 import { apiGet } from './client'
@@ -54,3 +54,10 @@ export const getSimilarByRole = (playerId: string, squadId: string | undefined, 
 
 export const getSummary = (playerId: string, squadId: string | undefined, model: LlmModel) =>
   apiGet<PlayerSummary>(`${base(playerId)}/summary`, { squad_id: squadId, model })
+
+export const getComparisonSummary = (
+  playerA: string, squadA: string | undefined, playerB: string, squadB: string | undefined, model: LlmModel,
+) =>
+  apiGet<PlayerComparison>('/api/comparison/summary', {
+    player_a: playerA, squad_a: squadA, player_b: playerB, squad_b: squadB, model,
+  })

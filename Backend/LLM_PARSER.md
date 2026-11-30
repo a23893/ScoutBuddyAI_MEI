@@ -61,6 +61,7 @@ Both use the same endpoints, with the optional `query_type` field:
 | `POST /api/ai/parse` | Message to the structured query. Returns **only the generated JSON** (`ParsedQuery`), nothing is searched. The model used and the seconds it took are in the headers `X-LLM-Model` and `X-LLM-Seconds` |
 | `POST /api/ai/query` | Parse, search, and return the players (`results`), a one sentence `interpretation` of what was searched, and a short LLM `summary` of the players found |
 | `GET /api/players/{player_id}/summary` | Scouting summary of one player (see below). Also `/api/players/by-name/{name}/summary` |
+| `GET /api/comparison/summary?player_a=...&player_b=...` | Comparison of two players (see below) |
 
 Body of `parse` and `query`:
 
@@ -117,6 +118,16 @@ and its percentile among players of the same position. The LLM returns `profile`
 `overall_assessment`. The response also has the roles (from the role model, not written by the LLM), a `note` when
 the player has fewer than 600 minutes, and a fixed `disclaimer` saying that statistics do not replace video analysis.
 Code: `app/services/player_summary_service.py` and `app/llm/player_summarizer.py`.
+
+## Comparison of two players (`GET /api/comparison/summary`)
+
+For the compare page, only when both players are chosen. Query: `player_a`, `player_b`, optional `squad_a` and
+`squad_b` (default is the squad with most minutes) and `model`. The LLM receives the same data as the player summary
+for both players (labelled A and B), and the statistics used by the roles of both positions side by side, the
+largest percentile differences first. When the positions differ, the LLM is told that each percentile is against a
+different group. The LLM returns `overview`, `player_a_advantages`, `player_b_advantages` and `verdict`. The response
+also has, for each player, the roles and the `note` (fewer than 600 minutes), and the same `disclaimer`.
+The same player at the same squad twice returns `422`. Same code as the player summary (`PlayerComparator`).
 
 ## Models
 

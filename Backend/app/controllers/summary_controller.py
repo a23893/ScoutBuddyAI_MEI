@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.controllers.ai_controller import get_ollama_client
 from app.database.connection import get_db
 from app.llm.ollama_client import OllamaClient
-from app.schemas.summary_schema import PlayerSummaryResponse
+from app.schemas.summary_schema import PlayerComparisonResponse, PlayerSummaryResponse
 from app.services.player_service import PlayerService
 from app.services.player_summary_service import PlayerSummaryService
 from app.services.role_service import RoleService
@@ -37,3 +37,23 @@ def get_player_summary(player_id: str, squad_id: str | None = SQUAD_ID, model: s
     It does not use the similarity models. The LLM only sees the data of this player and must not invent anything.
     """
     return service.get_summary(player_id, squad_id, model)
+
+
+comparison_router = APIRouter(prefix="/api/comparison", tags=["Player Summary"])
+
+
+@comparison_router.get("/summary", response_model=PlayerComparisonResponse,
+                       summary="AI scouting comparison of two players")
+def get_comparison_summary(player_a: str = Query(..., description="Id of the first player"),
+                           player_b: str = Query(..., description="Id of the second player"),
+                           squad_a: str | None = Query(None, description="Squad of the first player, default is the "
+                                                                         "one with most minutes"),
+                           squad_b: str | None = Query(None, description="Squad of the second player, default is the "
+                                                                         "one with most minutes"),
+                           model: str | None = MODEL,
+                           service: PlayerSummaryService = Depends(get_summary_service)) -> PlayerComparisonResponse:
+    """A short comparison written by the local LLM from the statistics and roles of the two players.
+
+    The LLM only sees the data of these two players and must not invent anything.
+    """
+    return service.get_comparison(player_a, squad_a, player_b, squad_b, model)

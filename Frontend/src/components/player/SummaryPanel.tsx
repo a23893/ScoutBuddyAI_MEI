@@ -11,11 +11,42 @@ import { Switch } from '../common/Switch'
 import { ErrorMessage } from '../common/ErrorMessage'
 import { Loading } from '../common/Loading'
 
-function BulletList({ title, items, emptyText }: { title: string; items: string[]; emptyText: string }) {
+export function BulletList({ title, items, emptyText }: { title: string; items: string[]; emptyText: string }) {
   return (
     <div className="summary-section">
       <h3>{title}</h3>
       {items.length === 0 ? <span className="muted">{emptyText}</span> : <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>}
+    </div>
+  )
+}
+
+interface ControlsProps {
+  auto: boolean
+  onAutoChange: (value: boolean) => void
+  model: LlmModel
+  onModelChange: (model: LlmModel) => void
+  enabled: boolean
+  loading: boolean
+  onAsk: () => void
+  generateLabel: string
+}
+
+/** Switch "generate automatically", model and Generate / Refresh button. Shared with the comparison of two players. */
+export function SummaryControls({ auto, onAutoChange, model, onModelChange, enabled, loading, onAsk, generateLabel }: ControlsProps) {
+  const { t } = useTranslation()
+  return (
+    <div className="summary-controls">
+      <Switch checked={auto} onChange={onAutoChange} label={t('summary.auto')} title={t('summary.autoHint')} />
+      <select className="select" value={model} onChange={(event) => onModelChange(event.target.value as LlmModel)} aria-label={t('summary.model')} title={t('summary.model')}>
+        {LLM_MODELS.map((item) => (
+          <option key={item.value} value={item.value}>
+            {item.label}
+          </option>
+        ))}
+      </select>
+      <button className={enabled ? 'btn' : 'btn btn-primary'} onClick={onAsk} disabled={loading}>
+        {enabled ? <RefreshCw size={16} /> : <Sparkles size={16} />} {enabled ? t('summary.refresh') : generateLabel}
+      </button>
     </div>
   )
 }
@@ -40,19 +71,16 @@ export function SummaryPanel({ playerId, squadId }: { playerId: string; squadId:
   const ask = () => (enabled ? reload() : setRequestedKey(key))
 
   const controls = (
-    <div className="summary-controls">
-      <Switch checked={auto} onChange={setAuto} label={t('summary.auto')} title={t('summary.autoHint')} />
-      <select className="select" value={model} onChange={(event) => setModel(event.target.value as LlmModel)} aria-label={t('summary.model')} title={t('summary.model')}>
-        {LLM_MODELS.map((item) => (
-          <option key={item.value} value={item.value}>
-            {item.label}
-          </option>
-        ))}
-      </select>
-      <button className={enabled ? 'btn' : 'btn btn-primary'} onClick={ask} disabled={loading}>
-        {enabled ? <RefreshCw size={16} /> : <Sparkles size={16} />} {enabled ? t('summary.refresh') : t('summary.generate')}
-      </button>
-    </div>
+    <SummaryControls
+      auto={auto}
+      onAutoChange={setAuto}
+      model={model}
+      onModelChange={setModel}
+      enabled={enabled}
+      loading={loading}
+      onAsk={ask}
+      generateLabel={t('summary.generate')}
+    />
   )
 
   return (

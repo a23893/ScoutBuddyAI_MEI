@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom'
 import { ComparePanel } from '../components/compare/ComparePanel'
+import { ComparisonSummaryPanel } from '../components/compare/ComparisonSummaryPanel'
 import { useTranslation } from '../hooks/useTranslation'
 import type { PlayerEntry } from '../types/api'
 
@@ -26,6 +27,9 @@ export function ComparePage() {
       onSquadChange={(squadId) => setPlayer(side, params.get(side) ?? '', squadId)}
     />
   )
+  // The AI comparison only runs when both sides have a player.
+  const left = params.get('left')
+  const right = params.get('right')
 
   return (
     <div className="page" style={{ maxWidth: 'none' }}>
@@ -34,6 +38,16 @@ export function ComparePage() {
         {panel('left')}
         {panel('right')}
       </div>
+      {left && right && (
+        <div style={{ marginTop: 16 }}>
+          <ComparisonSummaryPanel
+            playerA={left}
+            squadA={params.get('leftSquad') ?? undefined}
+            playerB={right}
+            squadB={params.get('rightSquad') ?? undefined}
+          />
+        </div>
+      )}
     </div>
   )
 }

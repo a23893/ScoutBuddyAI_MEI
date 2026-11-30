@@ -121,6 +121,24 @@ export interface PlayerSummary {
   disclaimer: string
 }
 
+// AI comparison of two players (GET /api/comparison/summary)
+
+export interface ComparedPlayer {
+  player: PlayerEntry
+  dominant_role: RoleScore | null
+  secondary_roles: RoleScore[]
+  note: string | null
+}
+
+export interface PlayerComparison {
+  player_a: ComparedPlayer
+  player_b: ComparedPlayer
+  model: string
+  seconds: number
+  comparison: { overview: string; player_a_advantages: string[]; player_b_advantages: string[]; verdict: string }
+  disclaimer: string
+}
+
 // AI search (POST /api/ai/query)
 
 export type QueryType = 'FILTER' | 'STATISTICAL_SIMILARITY' | 'ROLE_SIMILARITY' | 'HYBRID_SEARCH'

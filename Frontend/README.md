@@ -22,7 +22,7 @@ The dev server sends `/api` and `/health` to the backend (`vite.config.ts`), so 
 |---|---|
 | `/players` | Player search: search bar with suggestions, filters, paginated list |
 | `/player/:playerId` | Player details: photo, general statistics, Attribute Analysis Polygon, detailed statistics, similar players by statistics, roles, similar players by role, AI summary (model dropdown and refresh) |
-| `/compare?left=<id>&right=<id>` | Two reduced player profiles side by side, each with its own search bar |
+| `/compare?left=<id>&right=<id>` | Two reduced player profiles side by side, each with its own search bar. When both players are chosen, an AI comparison at the bottom (same controls as the AI summary) |
 | `/chat` | AI chat. Design only, not connected to the backend yet |
 
 ## Folders (`src/`)

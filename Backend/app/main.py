@@ -39,6 +39,7 @@ app.include_router(similarity_controller.router)
 app.include_router(role_controller.router)
 app.include_router(ai_controller.router)
 app.include_router(summary_controller.router)
+app.include_router(summary_controller.comparison_router)
 
 
 @app.exception_handler(NotFoundError)

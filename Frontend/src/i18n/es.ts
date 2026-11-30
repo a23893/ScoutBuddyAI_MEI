@@ -57,6 +57,13 @@ export const es: Record<TranslationKey, string> = {
   'compare.title': 'Comparar Jugadores',
   'compare.searchPlaceholder': 'Buscar un jugador para comparar...',
   'compare.empty': 'Busca y elige un jugador para ver su perfil aquí.',
+  'compare.summary': 'Comparación de scouting por IA',
+  'compare.overview': 'Visión general',
+  'compare.advantages': 'Dónde {name} es mejor',
+  'compare.verdict': 'Conclusión',
+  'compare.generate': 'Generar comparación',
+  'compare.generating': 'El modelo está comparando a los dos jugadores. Esto puede tardar unos segundos...',
+  'compare.off': 'El resumen automático está apagado, así que la IA no se usa al elegir los dos jugadores. Pulsa Generar para crear la comparación.',
 
   // chat page (design only for now)
   'chat.title': 'Chat IA',

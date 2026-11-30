@@ -71,6 +71,7 @@ A player who changed squad has one entry per squad: `squad_id` chooses it, the d
 |---|---|
 | `GET /api/players/{player_id}/summary` | Short scouting summary (profile, strengths, weaknesses, overall assessment) written by the local LLM from the player statistics and roles only. `model` chooses the LLM. For the player page |
 | `GET /api/players/by-name/{name}/summary` | Same, found by name |
+| `GET /api/comparison/summary` | Short comparison of two players (overview, where each one is better, verdict) written by the local LLM from the statistics and roles of both players only. Query: `player_a`, `player_b`, optional `squad_a`, `squad_b` and `model`. For the compare page |
 
 ### AI search (natural language)
 
@@ -98,7 +99,8 @@ chooses), or force one of `FILTER`, `STATISTICAL_SIMILARITY`, `ROLE_SIMILARITY`,
 
 ## Local LLM
 
-The LLM (Ollama) is used for three things, always with data from the database and never writing SQL or ids:
-the query parser (`/api/ai/parse` and `/api/ai/query`), the summary of the players found by a search, and the
-summary of one player (`/api/players/{player_id}/summary`). See [LLM_PARSER.md](LLM_PARSER.md) for how it works,
+The LLM (Ollama) is used for four things, always with data from the database and never writing SQL or ids:
+the query parser (`/api/ai/parse` and `/api/ai/query`), the summary of the players found by a search, the
+summary of one player (`/api/players/{player_id}/summary`) and the comparison of two players
+(`/api/comparison/summary`). See [LLM_PARSER.md](LLM_PARSER.md) for how it works,
 the Ollama commands, how to see the installed and running models, and how to change the model.

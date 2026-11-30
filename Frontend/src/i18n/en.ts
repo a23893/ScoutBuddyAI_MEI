@@ -56,6 +56,13 @@ export const en = {
   'compare.title': 'Compare Players',
   'compare.searchPlaceholder': 'Search a player to compare...',
   'compare.empty': 'Search and choose a player to see the profile here.',
+  'compare.summary': 'AI scouting comparison',
+  'compare.overview': 'Overview',
+  'compare.advantages': 'Where {name} is better',
+  'compare.verdict': 'Verdict',
+  'compare.generate': 'Generate comparison',
+  'compare.generating': 'The model is comparing the two players. This can take a few seconds...',
+  'compare.off': 'The automatic summary is turned off, so the AI is not used when the two players are chosen. Click Generate to create the comparison.',
 
   // chat page (design only for now)
   'chat.title': 'AI Chat',
