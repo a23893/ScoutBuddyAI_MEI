@@ -1,0 +1,80 @@
+@startuml bd_full_er
+title Diagrama ER - bd_full (ScoutBuddyAI)
+
+!pragma layout smetana
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  HeaderBackgroundColor #E2E8F0
+}
+
+entity "competition" as competition {
+  * **competition_id** : CHAR(36) <<PK>>
+  --
+  * competition_name : VARCHAR(50) <<UK>>
+}
+
+entity "squad" as squad {
+  * **squad_id** : CHAR(36) <<PK>>
+  --
+  * squad_name : VARCHAR(100) <<UK>>
+  * competition_id : CHAR(36) <<FK>>
+}
+
+entity "player" as player {
+  * **player_id** : CHAR(36) <<PK>>
+  --
+  * player_name : VARCHAR(150)
+  * player_name_search : VARCHAR(150)
+  * nation_code : CHAR(3)
+  * birth_year : SMALLINT UNSIGNED
+  --
+  <<UK>> (player_name, birth_year)
+}
+
+entity "player_squad" as player_squad {
+  * **player_squad_id** : CHAR(36) <<PK>>
+  --
+  * player_id : CHAR(36) <<FK>>
+  * squad_id : CHAR(36) <<FK>>
+  * pos_raw : VARCHAR(4)
+  * pos_primary : CHAR(2)
+  pos_secondary : CHAR(2)
+  * age : TINYINT UNSIGNED
+  * matches_played : TINYINT UNSIGNED
+  * starts : TINYINT UNSIGNED
+  * minutes : SMALLINT UNSIGNED
+  * nineties : DECIMAL(4,1)
+  --
+  <<UK>> (player_id, squad_id)
+}
+
+entity "player_stats" as player_stats {
+  * **player_squad_id** : CHAR(36) <<PK, FK>>
+  --
+  * goals : INT
+  * goals_per90 : DECIMAL(10,3)
+  * shots : INT
+  * shots_per90 : DECIMAL(10,3)
+  * assists : INT
+  * assists_per90 : DECIMAL(10,3)
+  * pas_tot_cmp_pct : DECIMAL(10,3)
+  * tkl_per90 : DECIMAL(10,3)
+  * interceptions_per90 : DECIMAL(10,3)
+  * dri_succ_per90 : DECIMAL(10,3)
+  * crd_y : INT
+  * crd_r : INT
+  ... (restantes metricas estatisticas)
+}
+
+competition  ||--o{ squad        : "tem"
+squad        ||--o{ player_squad : "inclui"
+player       ||--o{ player_squad : "participa em"
+player_squad ||--||  player_stats : "tem estatisticas"
+
+@enduml
