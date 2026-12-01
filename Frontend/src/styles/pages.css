@@ -79,8 +79,9 @@
   border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border)); border-left: 4px solid var(--primary);
 }
 .key-attribute-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-.key-attribute-label { font-weight: 600; }
-.key-attribute-value { font-size: 30px; font-weight: 800; line-height: 1.1; color: var(--primary); margin: 8px 0; }
+.key-attribute-label { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.key-attribute-top .chip { flex-shrink: 0; white-space: nowrap; }
+.key-attribute-value { font-size: 30px; font-weight: 800; line-height: 1.1; color: var(--text); margin: 8px 0; }
 .key-attribute-value span { font-size: 16px; font-weight: 500; color: var(--muted); }
 .key-attribute .role-bar { height: 12px; background: color-mix(in srgb, var(--primary) 18%, transparent); }
 .chip-highlight { background: var(--primary); color: var(--primary-contrast); border-color: var(--primary); font-weight: 600; }
