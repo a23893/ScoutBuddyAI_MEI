@@ -8,7 +8,7 @@ FastAPI backend following MVC:
 | `app/services` | Application logic |
 | `app/models` | Database tables (SQLAlchemy) |
 | `app/schemas` | Request and response shapes (Pydantic), used by Swagger |
-| `app/ml` | Statistical similarity model (k-nearest neighbors), player role model and the training script |
+| `app/ml` | Statistical similarity model (k-nearest neighbors), player role model, the training and the evaluation scripts |
 | `app/llm` | Local LLM (Ollama): client, query parser, summaries, statistics glossary |
 
 ## Setup
@@ -96,6 +96,18 @@ chooses), or force one of `FILTER`, `STATISTICAL_SIMILARITY`, `ROLE_SIMILARITY`,
 - Each statistic becomes a percentile among players of the same primary position with 600+ minutes. The score of a role is the weighted average of its percentiles (0 to 100, equal weights for now).
 - The dominant role is the highest score. Other roles with a score of at least `ROLE_SECONDARY_MIN_SCORE` (60) are secondary roles. Players below 600 minutes get `insufficient_data`.
 - Similar players by role: players with a score of at least `ROLE_SIMILARITY_MIN_SCORE` (60) in that role, ranked by distance between the role percentiles.
+
+## Model evaluation
+
+`python -m app.ml.evaluate_models` (from this `Backend` folder) prints the precision of both models:
+
+- **Statistical similarity, re-identification:** trained with 2021-2022, every player of `Data/2022-2023 Football Player Stats.csv`
+  is searched among the 2021-2022 players of the same position. Recall@k is the share of players who find themselves in the
+  top k, MRR the average of 1 / their position, both compared with a random order. Only the statistics shared by both
+  seasons are used (pressures and a few others do not exist in 2022-2023).
+- **Player roles, behavioral tests:** a better role statistic raises the role score, other statistics do not change it, the
+  ideal profile of every role has it as dominant role, and the average role scores follow the positions
+  (e.g. DFMF/DFFW are more Offensive Defenders than pure DF).
 
 ## Local LLM
 
