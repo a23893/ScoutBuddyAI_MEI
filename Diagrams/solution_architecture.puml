@@ -1,0 +1,191 @@
+@startuml solution_architecture
+title ScoutBuddy AI - Final Solution Architecture
+
+!pragma layout smetana
+top to bottom direction
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam componentStyle rectangle
+skinparam ArrowColor #334155
+skinparam package {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+}
+skinparam node {
+  BackgroundColor #FFFFFF
+  BorderColor #334155
+}
+skinparam component {
+  BackgroundColor #E2E8F0
+  BorderColor #334155
+}
+skinparam database {
+  BackgroundColor #FEF3C7
+  BorderColor #92400E
+}
+skinparam artifact {
+  BackgroundColor #DCFCE7
+  BorderColor #166534
+}
+skinparam file {
+  BackgroundColor #DCFCE7
+  BorderColor #166534
+}
+
+actor "Scout / User" as user
+
+' ---------------------------------------------------------------- Presentation tier
+node "Web Browser" as browser {
+  component "ScoutBuddy Web UI\n(React 19 + TypeScript SPA,\nreact-router, recharts)" as spa
+}
+
+node "Vite Dev Server :5173" as vite {
+  component "Static assets +\nproxy /api, /health" as proxy
+}
+
+' ---------------------------------------------------------------- Application tier
+node "Backend - FastAPI on Uvicorn :8000" as backend {
+  component "FastAPI app (main.py)\nrouters, error -> HTTP handlers,\nloads ML models at startup" as fastapi
+
+  package "Controllers (REST API)" as controllers {
+    component "player_controller\n/api/players[/{id}]\n/statistics, /percentiles" as pc
+    component "similarity_controller\n/similar/statistics" as sc
+    component "role_controller\n/roles, /similar/roles" as rc
+    component "summary_controller\n/summary\n/api/comparison/summary" as smc
+    component "ai_controller\n/api/ai/parse, /query,\n/api/ai/health" as aic
+  }
+
+  package "Services (application logic)" as services {
+    component "PlayerService" as ps
+    component "SimilarityService" as ss
+    component "RoleService" as rs
+    component "QueryService" as qs
+    component "PlayerSummaryService" as pss
+    component "LLMService" as lls
+  }
+
+  package "Machine Learning (app/ml)" as ml {
+    component "StatisticalSimilarityModel\n(standardized k-NN\nper primary position)" as simModel
+    component "PlayerRoleModel\n(percentile-based\nrole scores 0-100)" as roleModel
+    component "role_definitions" as roleDefs
+  }
+
+  package "Local LLM integration (app/llm)" as llm {
+    component "QueryParser\n(text -> ParsedQuery JSON)" as qp
+    component "ResultSummarizer" as rsum
+    component "PlayerSummarizer /\nPlayerComparator" as psum
+    component "statistics_glossary" as gloss
+    component "OllamaClient" as oc
+  }
+
+  package "Data access" as dal {
+    component "SQLAlchemy models\nCompetition, Squad, Player,\nPlayerSquad, PlayerStats" as orm
+    component "database.connection\n(engine, get_db session)" as conn
+  }
+
+  package "Core / Schemas" as core {
+    component "config (Settings, .env)" as cfg
+    component "errors" as errs
+    component "Pydantic schemas\n(request / response DTOs)" as schemas
+  }
+}
+
+' ---------------------------------------------------------------- Data & AI tier
+database "MySQL\nai_scout_buddy\n(competition, squad, player,\nplayer_squad, player_stats)" as mysql
+
+node "Ollama server :11434" as ollama {
+  component "qwen3:4b (default)" as llm1
+  component "gemma3:4b" as llm2
+  component "llama3.2:3b" as llm3
+}
+
+folder "Backend/artifacts" as artifacts {
+  artifact "statistical_similarity.joblib" as simArt
+  artifact "player_roles.joblib" as roleArt
+}
+
+' ---------------------------------------------------------------- Offline pipeline
+package "Offline data & training pipeline" as offline {
+  file "Data/2021-2022 and 2022-2023\nFootball Player Stats.csv" as raw
+  component "scripts/clean_data.py" as clean
+  file "Data/cleaned/\nplayer_stats_2021_2022_clean.csv" as cleaned
+  component "scripts/build_database.py" as build
+  file "bd_full/*.csv\n(5 normalized tables)" as bdfull
+  file "bd_ml/player_stats_ml.csv\n(per-90 values and rates)" as bdml
+  file "Data/colunas.md\n(statistics dictionary)" as colunas
+  component "scripts/import_to_mysql.py" as importer
+  component "app.ml.train_models" as train
+  component "app.ml.evaluate_models\n(Recall@k, MRR,\nbehavioral tests)" as evaluate
+}
+
+' ---------------------------------------------------------------- Runtime flows
+user --> spa : uses
+spa --> proxy : HTTP / JSON
+proxy --> fastapi : REST /api/*, /health
+
+fastapi --> pc
+fastapi --> sc
+fastapi --> rc
+fastapi --> smc
+fastapi --> aic
+
+pc --> ps
+sc --> ss
+rc --> rs
+smc --> pss
+aic --> qs
+aic --> lls
+
+ss --> ps
+rs --> ps
+qs --> ps
+qs --> ss
+qs --> rs
+pss --> ps
+pss --> rs
+
+ss --> simModel
+rs --> roleModel
+roleModel --> roleDefs
+
+qs --> qp
+qs --> rsum
+pss --> psum
+lls --> oc
+qp --> oc
+rsum --> oc
+psum --> oc
+psum --> gloss
+gloss ..> colunas : reads
+
+oc --> ollama : HTTP REST\n(JSON output)
+
+ps --> orm
+orm --> conn
+conn --> mysql : SQL (PyMySQL)
+
+simModel ..> simArt : loaded at startup
+roleModel ..> roleArt : loaded at startup
+
+' ---------------------------------------------------------------- Offline flows
+raw --> clean
+clean --> cleaned
+cleaned --> build
+build --> bdfull
+build --> bdml
+build --> colunas
+bdfull --> importer
+importer --> mysql : bulk import
+bdml --> train
+train --> simArt
+train --> roleArt
+bdml --> evaluate : retrains both\nmodels in memory
+evaluate ..> raw : 2022-2023 season\n(re-identification test)
+
+note bottom of oc
+  The LLM never writes SQL or ids:
+  it only parses queries into validated JSON
+  and summarizes data from the database.
+end note
+
+@enduml

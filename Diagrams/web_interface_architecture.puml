@@ -1,0 +1,216 @@
+@startuml web_interface_architecture
+title ScoutBuddy AI - Web Interface Architecture
+
+!pragma layout smetana
+top to bottom direction
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam componentStyle rectangle
+skinparam ArrowColor #334155
+skinparam package {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+}
+skinparam node {
+  BackgroundColor #FFFFFF
+  BorderColor #334155
+}
+skinparam component {
+  BackgroundColor #E2E8F0
+  BorderColor #334155
+}
+skinparam database {
+  BackgroundColor #FEF3C7
+  BorderColor #92400E
+}
+
+actor "Scout / User" as user
+
+node "Web Browser" as browser {
+
+  package "React 19 SPA (Frontend/src)" as spa {
+
+    component "main.tsx\n(entry point)" as main
+    component "App.tsx\n(providers + routes)" as app
+
+    package "Context (global state)" as context {
+      component "SettingsProvider\n(theme, language)" as settingsCtx
+      component "ChatProvider\n(messages, LLM model,\nquery type, sendMessage)" as chatCtx
+    }
+
+    package "Layout (components/layout)" as layoutPkg {
+      component "Layout\n(Outlet)" as layout
+      component "Header\n(theme + language\nvia useSettings)" as header
+      component "Sidebar\n(collapsible navigation)" as sidebar
+    }
+
+    package "Pages (react-router-dom routes)" as pages {
+      component "PlayersPage\n/players" as playersPage
+      component "PlayerDetailsPage\n/player/:playerId" as detailsPage
+      component "ComparePage\n/compare?left=&right=" as comparePage
+      component "ChatPage\n/chat" as chatPage
+      component "InfoPage\n/info" as infoPage
+    }
+
+    package "Player search (components/players)" as playersCmp {
+      component "PlayerSearchBar\n(suggestions)" as searchBar
+      component "PlayerFilters" as filters
+      component "PlayersTable\n(sortable)" as playersTable
+    }
+
+    package "Player profile (components/player)" as playerCmp {
+      component "PlayerProfile" as profile
+      component "PlayerOverview" as overview
+      component "AttributeRadar\n(recharts)" as radar
+      component "DetailedStats" as detailedStats
+      component "RolesPanel" as rolesPanel
+      component "KeyAttributes" as keyAttrs
+      component "SimilarByStatistics" as simStats
+      component "SimilarByRole" as simRole
+      component "SimilarPlayersTable" as simTable
+      component "SummaryPanel\n(AI summary)" as summaryPanel
+    }
+
+    package "Compare (components/compare)" as compareCmp {
+      component "ComparePanel\n(x2, left / right)" as comparePanel
+      component "ComparisonSummaryPanel\n(AI comparison)" as comparisonPanel
+    }
+
+    package "Chat (components/chat)" as chatCmp {
+      component "ChatSettings\n(model, query type)" as chatSettings
+      component "ChatMessageList" as chatList
+      component "ChatMessageView" as chatView
+      component "PlayerResultCard" as resultCard
+      component "ChatInput" as chatInput
+    }
+
+    package "Shared building blocks" as shared {
+      component "components/common\nCard, Loading, ErrorMessage,\nPagination, PlayerAvatar,\nPositionBadge, Switch" as common
+      component "hooks\nuseApi, useDebounce,\nuseLocalStorage, useTranslation" as hooks
+      component "i18n\nen (default), pt, es" as i18n
+      component "config + data\nconstants, attributes, roles,\nstatGroups, dbTables,\nstatDescriptions" as config
+      component "types + utils\napi.ts, chat.ts,\nformat, links" as types
+    }
+
+    package "API layer (src/api)" as apiLayer {
+      component players [
+        players.ts
+        ----
+        searchPlayers
+        getPlayer / getStatistics
+        getPercentiles
+        getSimilarByStatistics
+        getRoles / getSimilarByRole
+        getSummary
+        getComparisonSummary
+      ]
+      component ai [
+        ai.ts
+        ----
+        queryPlayers
+      ]
+      component "client.ts\napiGet / apiPost (fetch),\nApiError (404, 409 candidates,\n422, 502, 503)" as client
+    }
+  }
+
+  database "localStorage\n(theme, language,\nUI preferences)" as localStore
+  database "sessionStorage\n(chat history)" as sessionStore
+}
+
+node "Vite Dev Server :5173" as vite {
+  component "Dev server + proxy\n/api, /health -> :8000" as proxy
+}
+
+node "ScoutBuddy API (FastAPI :8000)" as backend {
+  component endpoints [
+    REST endpoints
+    ----
+    GET  /api/players
+    GET  /api/players/{id}
+    GET  /api/players/{id}/statistics
+    GET  /api/players/{id}/percentiles
+    GET  /api/players/{id}/similar/statistics
+    GET  /api/players/{id}/roles
+    GET  /api/players/{id}/similar/roles
+    GET  /api/players/{id}/summary
+    GET  /api/comparison/summary
+    POST /api/ai/query
+  ]
+}
+
+' ---------------------------------------------------------------- Bootstrapping and routing
+user --> browser : http://localhost:5173
+browser --> proxy : loads SPA
+main --> app
+app --> settingsCtx
+app --> chatCtx
+app --> layout
+layout --> header
+layout --> sidebar
+layout --> playersPage
+layout --> detailsPage
+layout --> comparePage
+layout --> chatPage
+layout --> infoPage
+
+' ---------------------------------------------------------------- Pages composition
+playersPage --> searchBar
+playersPage --> filters
+playersPage --> playersTable
+detailsPage --> searchBar
+detailsPage --> profile
+comparePage --> comparePanel
+comparePage --> comparisonPanel
+comparePanel --> searchBar
+comparePanel --> profile
+chatPage --> chatSettings
+chatPage --> chatList
+chatPage --> chatInput
+chatList --> chatView
+chatView --> resultCard
+
+profile --> overview
+profile --> radar
+profile --> detailedStats
+profile --> rolesPanel
+profile --> simStats
+profile --> simRole
+profile --> summaryPanel
+rolesPanel --> keyAttrs
+simStats --> simTable
+simRole --> simTable
+
+' ---------------------------------------------------------------- State
+chatPage ..> chatCtx : useChat
+chatSettings ..> chatCtx : useChat
+chatList ..> chatCtx : useChat
+settingsCtx ..> localStore
+chatCtx ..> sessionStore
+hooks ..> localStore
+hooks ..> settingsCtx
+hooks ..> i18n
+
+' ---------------------------------------------------------------- Data fetching
+playersPage --> players
+searchBar --> players
+profile --> players
+radar --> players
+keyAttrs --> players
+simStats --> players
+simRole --> players
+summaryPanel --> players
+comparisonPanel --> players
+chatCtx --> ai
+players --> client
+ai --> client
+client --> proxy : fetch (JSON)
+proxy --> endpoints : HTTP
+
+note right of shared
+  Used by every page and component:
+  data loading with loading/error state (useApi),
+  translated texts (useTranslation),
+  debounced search, persisted preferences.
+end note
+
+@enduml

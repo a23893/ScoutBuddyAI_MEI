@@ -1,0 +1,105 @@
+@startuml ai_query_sequence
+title ScoutBuddy AI - Natural Language Search (POST /api/ai/query)
+
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam ArrowColor #334155
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam participant {
+  BackgroundColor #E2E8F0
+  BorderColor #334155
+}
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #334155
+}
+skinparam database {
+  BackgroundColor #FEF3C7
+  BorderColor #92400E
+}
+skinparam sequence {
+  LifeLineBorderColor #334155
+  LifeLineBackgroundColor #F8FAFC
+  GroupBorderColor #334155
+  GroupBackgroundColor #F8FAFC
+}
+skinparam note {
+  BackgroundColor #DCFCE7
+  BorderColor #166534
+}
+
+actor "Client (SPA)" as client
+participant "ai_controller" as ac
+participant "QueryService" as qs
+participant "QueryParser" as qp
+participant "Ollama" as ollama
+participant "PlayerService" as ps
+participant "SimilarityService" as ss
+database "MySQL" as db
+participant "ResultSummarizer" as rs
+
+client -> ac : POST /api/ai/query\n{message: "players like Pedri but\nunder 21 in the Premier League"}
+activate ac
+ac -> qs : run(request)
+activate qs
+
+== 1. Parse the message ==
+qs -> ps : competitions, squads,\nnations, statistics
+activate ps
+ps -> db : SELECT ...
+db --> ps
+ps --> qs : reference data
+deactivate ps
+
+qs -> qp : parse(message, reference)
+activate qp
+qp -> ollama : /api/chat\n(system prompt + JSON schema)
+activate ollama
+ollama --> qp : JSON
+deactivate ollama
+qp -> qp : Pydantic validation +\ncheck_query (real values)
+qp --> qs : validated ParsedQuery\n(HYBRID_SEARCH)
+deactivate qp
+
+== 2. Search (deterministic) ==
+qs -> ps : resolve_player_id("Pedri")
+activate ps
+ps -> db : SELECT player
+db --> ps
+ps --> qs : player_id
+deactivate ps
+
+qs -> ss : find_similar_players(player_id, 300)
+activate ss
+ss -> db : reference player statistics
+db --> ss
+ss -> ss : k-NN in memory
+ss --> qs : 300 candidates
+deactivate ss
+
+qs -> qs : apply filters\n(league, age) and limit
+qs -> qs : describe() -> interpretation
+
+== 3. Summarize the results ==
+qs -> rs : summarize(results)
+activate rs
+rs -> ollama : /api/chat
+activate ollama
+ollama --> rs : {"summary": ...}
+deactivate ollama
+rs --> qs : summary
+deactivate rs
+
+qs --> ac : AiQueryResponse
+deactivate qs
+ac --> client : 200 JSON\n(results, interpretation, summary)
+deactivate ac
+
+note over qp, ollama
+  The LLM never writes SQL or ids:
+  it only fills ParsedQuery, which the
+  backend validates before anything runs.
+end note
+
+@enduml
